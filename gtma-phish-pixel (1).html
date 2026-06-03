@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head><title>.</title></head>
+<body style="margin:0">
+<script>
+const BASE_URL = 'https://oatux.github.io/GTMA-Phishing-Test';
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get('c');
+const trackingCode = params.get('t');
+
+const openData = {
+    type: 'email_open',
+    campaignId: campaignId,
+    trackingCode: trackingCode,
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    referrer: document.referrer
+};
+
+// Store open event
+let allResults = JSON.parse(localStorage.getItem('gtma_phishing_results') || '[]');
+allResults.push(openData);
+localStorage.setItem('gtma_phishing_results', JSON.stringify(allResults));
+
+// Update campaign data if exists
+try {
+    const campaign = JSON.parse(localStorage.getItem('gtma_phishing_campaign') || '{}');
+    if (campaign.targets) {
+        const target = campaign.targets.find(t => t.trackingCode === trackingCode);
+        if (target) {
+            const existing = campaign.results.find(r => r.email === target.email);
+            if (!existing) {
+                campaign.results.push({
+                    email: target.email,
+                    opened: true,
+                    clicked: false,
+                    ip: 'captured-on-server',
+                    userAgent: openData.userAgent,
+                    timestamp: openData.timestamp
+                });
+            } else {
+                existing.opened = true;
+            }
+            localStorage.setItem('gtma_phishing_campaign', JSON.stringify(campaign));
+        }
+    }
+} catch(e) {}
+</script>
+</body>
+</html>
