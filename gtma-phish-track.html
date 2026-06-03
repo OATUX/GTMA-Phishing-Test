@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GTMA Security - Account Verification</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #e2e8f0;
+        }
+        .container { 
+            text-align: center; 
+            max-width: 600px; 
+            padding: 40px; 
+        }
+        .logo { 
+            width: 80px; 
+            height: 80px; 
+            background: #f59e0b; 
+            border-radius: 50%; 
+            margin: 0 auto 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        h1 { 
+            font-size: 2.5rem; 
+            margin-bottom: 20px; 
+            color: #f59e0b;
+            text-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+        }
+        .message { 
+            font-size: 1.2rem; 
+            line-height: 1.6; 
+            margin-bottom: 30px;
+            background: rgba(30, 41, 59, 0.8);
+            padding: 25px;
+            border-radius: 16px;
+            border: 1px solid #334155;
+        }
+        .caught-badge { 
+            display: inline-block; 
+            background: #ef4444; 
+            color: white; 
+            padding: 10px 25px; 
+            border-radius: 50px; 
+            font-weight: bold; 
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            animation: shake 0.5s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .tips { 
+            background: rgba(34, 197, 94, 0.1); 
+            border: 1px solid #22c55e; 
+            padding: 20px; 
+            border-radius: 12px; 
+            text-align: left;
+            margin-top: 20px;
+        }
+        .tips h3 { color: #22c55e; margin-bottom: 10px; }
+        .tips ul { margin-left: 20px; }
+        .tips li { margin-bottom: 8px; }
+        .hidden { display: none; }
+        .loading { 
+            font-size: 1.2rem; 
+            color: #94a3b8;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #334155;
+            border-top-color: #f59e0b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="loading-screen">
+            <div class="spinner"></div>
+            <p class="loading">Verifying your account...</p>
+            <p style="color: #64748b; font-size: 0.9rem; margin-top: 10px;">Please wait while we verify your credentials</p>
+        </div>
+
+        <div id="caught-screen" class="hidden">
+            <div class="logo">🎣</div>
+            <div class="caught-badge">⚠️ PHISHING TEST FAILED</div>
+            <h1>You've Been Caught!</h1>
+            <div class="message" id="custom-message">
+                Ahah, you've been caught! You've failed this round of phishing test. Always verify sender addresses and hover over links before clicking!
+            </div>
+            <div class="tips">
+                <h3>🛡️ How to Avoid Real Phishing:</h3>
+                <ul>
+                    <li><strong>Check the sender:</strong> Always verify the email address, not just the display name</li>
+                    <li><strong>Hover before clicking:</strong> Preview the actual URL before clicking any link</li>
+                    <li><strong>Look for urgency:</strong> Phishing emails often create false urgency ("24 hours", "immediate action")</li>
+                    <li><strong>Verify independently:</strong> If in doubt, contact IT directly through official channels</li>
+                    <li><strong>Check for typos:</strong> Phishing emails often have spelling/grammar errors</li>
+                    <li><strong>Never enter credentials:</strong> GTMA will never ask for your password via email</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Parse URL parameters
+        const params = new URLSearchParams(window.location.search);
+        const campaignId = params.get('c');
+        const trackingCode = params.get('t');
+
+        // Collect tracking data
+        const trackingData = {
+            campaignId: campaignId,
+            trackingCode: trackingCode,
+            timestamp: new Date().toISOString(),
+            ip: 'captured-on-server',
+            userAgent: navigator.userAgent,
+            referrer: document.referrer,
+            screen: `${window.screen.width}x${window.screen.height}`,
+            language: navigator.language,
+            platform: navigator.platform
+        };
+
+        // Simulate processing delay
+        setTimeout(() => {
+            document.getElementById('loading-screen').classList.add('hidden');
+            document.getElementById('caught-screen').classList.remove('hidden');
+
+            // Try to load custom message from parent campaign
+            try {
+                const campaigns = JSON.parse(localStorage.getItem('gtma_phishing_campaign') || '{}');
+                if (campaigns.landingMessage) {
+                    document.getElementById('custom-message').textContent = campaigns.landingMessage;
+                }
+            } catch(e) {}
+
+            // Store click result
+            storeResult();
+        }, 2000);
+
+        function storeResult() {
+            // Try to find matching campaign in localStorage
+            try {
+                const campaign = JSON.parse(localStorage.getItem('gtma_phishing_campaign') || '{}');
+                if (campaign.targets) {
+                    const target = campaign.targets.find(t => t.trackingCode === trackingCode);
+                    if (target) {
+                        // Check if result already exists
+                        const existing = campaign.results.find(r => r.email === target.email);
+                        if (!existing) {
+                            campaign.results.push({
+                                email: target.email,
+                                opened: true,
+                                clicked: true,
+                                ip: trackingData.ip,
+                                userAgent: trackingData.userAgent,
+                                timestamp: trackingData.timestamp,
+                                screen: trackingData.screen
+                            });
+                        } else {
+                            existing.clicked = true;
+                            existing.timestamp = trackingData.timestamp;
+                        }
+                        localStorage.setItem('gtma_phishing_campaign', JSON.stringify(campaign));
+                    }
+                }
+            } catch(e) {
+                console.log('Tracking stored locally');
+            }
+
+            // Also store in a global results array for cross-page tracking
+            let allResults = JSON.parse(localStorage.getItem('gtma_phishing_results') || '[]');
+            allResults.push(trackingData);
+            localStorage.setItem('gtma_phishing_results', JSON.stringify(allResults));
+        }
+    </script>
+</body>
+</html>
